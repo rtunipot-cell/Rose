@@ -15,11 +15,16 @@ p,button{position:fixed;left:50%;transform:translateX(-50%);margin:0;color:var(-
 button{bottom:calc(env(safe-area-inset-bottom,0px) + 20px);background:none;border:1px solid #a84a66;border-radius:30px;padding:8px 22px;font-size:14px;opacity:0;pointer-events:none;transition:opacity 1s}
 button.on{opacity:1;pointer-events:auto}
 </style>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
 <canvas id="c" aria-label="A rose unfolds, crumbles, and becomes a heart of I love you in many languages"></canvas>
 <p id="info" aria-live="polite"></p>
 <script>
+// Telegram: full height, matching colours, no accidental swipe-to-close
+const TG=window.Telegram&&Telegram.WebApp;
+if(TG)for(const [fn,arg] of [['ready'],['expand'],['setHeaderColor','#21040f'],['setBackgroundColor','#21040f'],['disableVerticalSwipes']])
+  try{TG[fn](arg)}catch(e){}
 const L=`English|I love you;Russian|Я тебя люблю;Ukrainian|Я тебе кохаю;Belarusian|Я цябе кахаю;Polish|Kocham cię;Czech|Miluji tě;Slovak|Ľúbim ťa;Slovene|Ljubim te;Croatian|Volim te;Serbian|Волим те;Macedonian|Те сакам;Bulgarian|Обичам те;Romanian|Te iubesc;Italian|Ti amo;Spanish|Te quiero;Portuguese|Eu te amo;French|Je t’aime;Catalan|T’estimo;Galician|Quérote;Basque|Maite zaitut;German|Ich liebe dich;Swiss German|Ich ha di gärn;Dutch|Ik hou van jou;Afrikaans|Ek is lief vir jou;Swedish|Jag älskar dig;Norwegian|Jeg elsker deg;Danish|Jeg elsker dig;Icelandic|Ég elska þig;Faroese|Eg elski teg;Finnish|Rakastan sinua;Estonian|Ma armastan sind;Latvian|Es tevi mīlu;Lithuanian|Aš tave myliu;Hungarian|Szeretlek;Albanian|Të dua;Greek|Σ’ αγαπώ;Turkish|Seni seviyorum;Azerbaijani|Mən səni sevirəm;Kazakh|Мен сені сүйемін;Kyrgyz|Мен сени сүйөм;Uzbek|Men seni sevaman;Turkmen|Men seni söýýärin;Tatar|Мин сине яратам;Tajik|Ман туро дӯст медорам;Mongolian|Би чамд хайртай;Armenian|Ես քեզ սիրում եմ;Georgian|მე შენ მიყვარხარ;Hebrew|אני אוהב אותך;Yiddish|איך האָב דיך ליב;Arabic|أحبك;Persian|دوستت دارم;Urdu|مجھے تم سے محبت ہے;Pashto|زه له تا سره مینه لرم;Hindi|मैं तुमसे प्यार करता हूँ;Bengali|আমি তোমাকে ভালোবাসি;Punjabi|ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ;Gujarati|હું તને પ્રેમ કરું છું;Marathi|माझं तुझ्यावर प्रेम आहे;Nepali|म तिमीलाई माया गर्छु;Tamil|நான் உன்னை காதலிக்கிறேன்;Telugu|నేను నిన్ను ప్రేమిస్తున్నాను;Kannada|ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ;Malayalam|ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു;Sinhala|මම ඔයාට ආදරෙයි;Thai|ฉันรักคุณ;Lao|ຂ້ອຍຮັກເຈົ້າ;Khmer|ខ្ញុំស្រលាញ់អ្នក;Burmese|မင်းကိုချစ်တယ်;Mandarin|我爱你;Cantonese|我好鍾意你;Japanese|愛してる;Korean|사랑해;Vietnamese|Anh yêu em;Indonesian|Aku cinta kamu;Malay|Saya cintakan awak;Tagalog|Mahal kita;Cebuano|Gihigugma tika;Swahili|Nakupenda;Amharic|እወድሃለሁ;Somali|Waan ku jeclahay;Hausa|Ina son ki;Yoruba|Mo nífẹ̀ẹ́ rẹ;Igbo|A hụrụ m gị n’anya;Zulu|Ngiyakuthanda;Xhosa|Ndiyakuthanda;Shona|Ndinokuda;Malagasy|Tiako ianao;Welsh|Dw i’n dy garu di;Irish|Tá grá agam duit;Scottish Gaelic|Tha gaol agam ort;Breton|Da garout a ran;Maltese|Inħobbok;Luxembourgish|Ech hunn dech gär;Frisian|Ik hâld fan dy;Latin|Te amo;Esperanto|Mi amas vin;Hawaiian|Aloha wau iā ʻoe;Maori|Kei te aroha au i a koe;Samoan|Ou te alofa ia te oe;Haitian Creole|Mwen renmen ou`.split(';').map(s=>s.split('|'));
 const cv=document.getElementById('c'),g=cv.getContext('2d'),$=id=>document.getElementById(id);
 const R=Math.random,TAU=Math.PI*2,clamp=x=>x<0?0:x>1?1:x,ease=x=>(x=clamp(x))*x*x*(x*(x*6-15)+10),mix=(a,b,t)=>a+(b-a)*t;
@@ -178,7 +183,9 @@ cv.onclick=e=>{
   picked=words.find(w=>Math.abs(e.clientX-w.tx)<w.w/2+3&&Math.abs(e.clientY-w.ty)<w.fs*.7)||null;
   $('info').textContent=picked?picked.name+': '+picked.text:'';
 };
-addEventListener('resize',resize);
+let resizeTimer;
+addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{
+  if(innerWidth!==W||Math.abs(innerHeight-H)>40){picked=null;$('info').textContent='';resize()}},150)});
 resize();
 if(matchMedia('(prefers-reduced-motion:reduce)').matches)start-=60000;
 requestAnimationFrame(frame);
