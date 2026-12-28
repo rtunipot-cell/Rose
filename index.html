@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Прости меня</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;700&display=swap">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#12040a}
+body{background:radial-gradient(circle at 50% 42%,#561029,#12040a 72%);color:#fff2f4;font-family:'Cormorant Garamond',Georgia,serif;text-align:center}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+section{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px;box-sizing:border-box;opacity:0;transition:opacity .5s}
+section.on{opacity:1}
+h1{font-size:40px;margin:0}
+p{font-size:28px;line-height:1.3;margin:0;max-width:420px}
+.row{display:flex;gap:18px}
+button{font:700 24px 'Cormorant Garamond',Georgia,serif;color:#fff;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.45);border-radius:40px;padding:12px 44px;transition:.2s}
+button.press{background:#d1245a;transform:scale(.9);box-shadow:0 0 36px #ff2d6b}
+.scene{perspective:1000px;width:288px;height:322px;flex:none;transition:.9s}
+.scene.small{transform:scale(.7);margin:-46px 0}
+.cal{position:relative;height:100%;transform-style:preserve-3d;animation:float 4s ease-in-out infinite alternate}
+@keyframes float{from{transform:rotateX(12deg) rotateY(-12deg)}to{transform:rotateX(6deg) rotateY(12deg) translateY(-8px)}}
+.page{position:absolute;inset:0;border-radius:24px;background:linear-gradient(160deg,#fffdfb,#ffe4ea);color:#3a0c1c;box-shadow:0 26px 50px rgba(0,0,0,.5),0 0 40px rgba(255,60,120,.35),0 0 0 1px #e9bf7a inset;overflow:hidden;backface-visibility:hidden}
+header{background:linear-gradient(135deg,#e8336d,#8d0f36);color:#fff;padding:12px;font-size:28px;font-weight:700;text-transform:capitalize;border-bottom:3px solid #e9bf7a}
+header small{font-size:18px;opacity:.8;margin-left:8px}
+.grid{display:grid;grid-template-columns:repeat(7,34px);grid-auto-rows:34px;gap:3px;justify-content:center;padding-top:10px;font-size:19px;font-weight:700;place-items:center}
+.grid div{width:32px;height:32px;line-height:32px;border-radius:50%}
+.grid .w{color:#b0577a;font-size:15px}
+.grid .done{background:#ffc3d3}
+.grid .start{background:#e9bf7a;box-shadow:0 0 0 2px #8d0f36}
+.grid .cur{background:#d1245a;color:#fff;transform:scale(1.25);box-shadow:0 0 16px #ff2d6b}
+.flip{animation:flip .5s ease-in forwards;transform-origin:50% 0}
+@keyframes flip{to{transform:translateY(-40px) rotateX(150deg);opacity:0}}
+#count{font-size:26px;transition:.9s}
+#num{display:block;font-size:66px;line-height:1;color:#ffd7a0;text-shadow:0 0 22px #ff2d6b}
+#msg{font-size:23px;max-height:0;opacity:0;overflow:hidden;transition:max-height .9s,opacity 1.2s .2s,transform 1.1s}
+#msg.on{max-height:300px;opacity:1}
+#c.away .scene{transform:translateY(-80vh) rotate(-30deg) scale(.3);opacity:0}
+#c.away #count,#c.away #msg{transform:translateY(-70vh) rotate(8deg);opacity:0;transition:1.1s}
+</style>
+</head>
+<body>
+<section id="q" class="on"><h1>Ты простишь меня?</h1><div class="row"><button>Нет</button><button>Нет</button></div></section>
+<section id="a"><p id="t1"></p><p id="t2"></p></section>
+<section id="c">
+  <div class="scene" id="scene"><div class="cal" id="cal"><div class="page" id="page"><header><span id="mon"></span><small id="yr"></small></header><div class="grid" id="grid"></div></div></div></div>
+  <div id="count"><span id="num">0</span><span id="word">дней вместе</span></div>
+  <p id="msg">Давай не будем ссориться из-за этой тупой шутки, пожалуйста? Я не хочу терять нас, и все что у нас с тобой было.</p>
+</section>
+<canvas id="fx"></canvas>
+<script>
+const START=Date.UTC(2026,1,6); // 6 февраля 2026 (месяцы считаются с 0)
+const TG=window.Telegram&&Telegram.WebApp;
+if(TG)for(const [f,a] of [['ready'],['expand'],['setHeaderColor','#12040a'],['setBackgroundColor','#12040a'],['disableVerticalSwipes']])try{TG[f](a)}catch(e){}
+const $=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms)),R=Math.random;
+const clamp=x=>x<0?0:x>1?1:x,ease=x=>{x=clamp(x);return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t;
+const buzz=k=>{try{TG.HapticFeedback.impactOccurred(k)}catch(e){}};
+const show=id=>document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==id));
+async function type(el,text){for(const ch of text){el.textContent+=ch;await sleep(28)}}
+
+const now=new Date(),total=Math.max(0,Math.round((Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())-START)/864e5));
+const word=n=>n%10==1&&n%100!=11?'день':n%10>1&&n%10<5&&(n%100<12||n%100>14)?'дня':'дней';
+let month='';
+function day(i){
+  const d=new Date(START+i*864e5),y=d.getUTCFullYear(),m=d.getUTCMonth(),key=y+'-'+m;
+  if(key!==month){
+    if(month){const old=$('page').cloneNode(true);old.removeAttribute('id');old.classList.add('flip');old.onanimationend=()=>old.remove();$('cal').appendChild(old);buzz('light')}
+    month=key;
+    $('mon').textContent=d.toLocaleDateString('ru-RU',{month:'long',timeZone:'UTC'});$('yr').textContent=y;
+    const offset=(new Date(Date.UTC(y,m,1)).getUTCDay()+6)%7,len=new Date(Date.UTC(y,m+1,0)).getUTCDate();
+    $('grid').innerHTML='Пн Вт Ср Чт Пт Сб Вс'.split(' ').map(w=>`<div class="w">${w}</div>`).join('')+'<div></div>'.repeat(offset)+Array.from({length:len},(_,n)=>`<div data-i="${Math.round((Date.UTC(y,m,n+1)-START)/864e5)}">${n+1}</div>`).join('');
+  }
+  for(const c of $('grid').querySelectorAll('[data-i]')){const n=+c.dataset.i;c.className=n==i?'cur':n==0?'start':n>0&&n<i?'done':''}
+  $('num').textContent=i;$('word').textContent=word(i)+' вместе';
+}
+function count(){return new Promise(done=>{let s;requestAnimationFrame(function step(t){
+  s??=t;const p=clamp((t-s)/5500),e=p<.5?4*p*p*p:1-(2-2*p)**3/2;day(Math.round(e*total));
+  p<1?requestAnimationFrame(step):done();
+})})}
+
+// canvas: hearts, then the rose and bouquet made of tiny letters
+const fx=$('fx'),g=fx.getContext('2d');let W,H,hearts=[],dots=null,t0=0,sent=false;
+function size(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth|0;H=innerHeight|0;fx.width=W*d;fx.height=H*d;g.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',size);size();
+const glyphs=[];
+for(let c=0;c<16;c++)for(const ch of 'iloveyou'){
+  const s=document.createElement('canvas');s.width=s.height=12;const x=s.getContext('2d'),k=c/11;
+  const col=c<12?`hsl(${338+k*14},${90-k*6}%,${20+Math.pow(k,1.4)*66}%)`:`hsl(145,40%,${16+(c-12)*9}%)`;
+  x.fillStyle=col;x.globalAlpha=.6;x.fillRect(1,1,10,10);x.globalAlpha=1;
+  x.font='bold 13px monospace';x.textAlign='center';x.textBaseline='middle';x.fillText(ch,6,6);glyphs.push(s);
+}
+const L=[[3,.26,2.5,.36],[3,.40,2.3,.28],[4,.55,2.05,.2],[5,.70,1.8,.12],[5,.86,1.6,.06],[7,1.04,1.45,0]];
+function rose(x,cx,cy,S,yaw){
+  const Q=[],c=Math.cos(yaw),s=Math.sin(yaw),ct=Math.cos(1.02),st=Math.sin(1.02);
+  L.forEach(([k,Rr,open,lift],l)=>{for(let i=0;i<k;i++){
+    const P=[];
+    for(let a=0;a<=9;a++){P[a]=[];for(let b=0;b<=10;b++){
+      const u=a/9,v=b/5-1,uu=u*(1-.17*v**4),q=uu*open,curl=uu**6*(l>2?.14:0);
+      const r=(Rr*Math.sin(q)+curl)*(1+.09*v),y=lift+Rr*(1-Math.cos(q))*.55-curl*.8;
+      const th=i*2*Math.PI/k+l*1.15+uu*.25+v*Math.PI/k*1.35*Math.sqrt(Math.sin(Math.PI*(.14+.72*u)));
+      const px=r*Math.cos(th),pz=r*Math.sin(th),X=px*c-pz*s,Z=px*s+pz*c,up=y*ct-Z*st;
+      P[a][b]=[X,up,y*st+Z*ct];
+    }}
+    for(let a=0;a<9;a++)for(let b=0;b<10;b++){
+      const q=[P[a][b],P[a+1][b],P[a+1][b+1],P[a][b+1]],A=q[2].map((n,j)=>n-q[0][j]),B=q[3].map((n,j)=>n-q[1][j]);
+      const n=[A[1]*B[2]-A[2]*B[1],A[2]*B[0]-A[0]*B[2],A[0]*B[1]-A[1]*B[0]];
+      const df=Math.abs(-.45*n[0]+.6*n[1]+.65*n[2])/(Math.hypot(...n)||1),u=(a+1)/9;
+      Q.push({q,d:q[0][2]+q[2][2],s:a==8?255:Math.min(255,30+170*df*(.35+.65*u)+50*u**3)|0});
+    }
+  }});
+  Q.sort((m,n)=>m.d-n.d);
+  for(const o of Q){x.fillStyle=`rgb(${o.s},${o.s},${o.s})`;x.beginPath();o.q.forEach((p,j)=>x[j?'lineTo':'moveTo'](cx+p[0]*S,cy-(p[1]-.2)*S));x.closePath();x.fill()}
+}
+function sample(draw){
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});draw(x);
+  const d=x.getImageData(0,0,W,H).data,out=[];
+  for(let y=0;y<H;y+=4)for(let px=y%8?2:0;px<W;px+=4){const i=(y*W+px)*4;if(d[i+3]<128)continue;
+    out.push({x:px,y,c:d[i+1]>d[i]+10?12+Math.round(d[i+1]/255*3):Math.round(d[i]/255*11)})}
+  return out.sort(()=>R()-.5);
+}
+function bouquet(x){
+  const u=Math.min(W*.2,H*.13),cx=W/2,cy=H*.44,ty=cy+u*2.3;
+  const P=[[-.55,-.7,.68,1],[.6,-.72,.68,3],[-1.12,.3,.7,2],[1.12,.28,.7,4],[0,.15,.86,0]];
+  x.strokeStyle='#2a6a45';x.lineWidth=7;x.lineCap='round';
+  P.forEach(([a,b],i)=>{x.beginPath();x.moveTo(cx+a*u,cy+b*u);x.quadraticCurveTo(cx+a*u*.3,ty-u*.5,cx,ty);x.quadraticCurveTo(cx,ty+u*.3,cx+(i-2)*u*.25,ty+u);x.stroke()});
+  x.fillStyle='#3f9663';
+  for(let i=0;i<11;i++){const a=Math.PI*(.75+i*.15);x.save();x.translate(cx+Math.cos(a)*u*1.25,cy+Math.sin(a)*u);x.rotate(a);x.beginPath();x.ellipse(u*.3,0,u*.55,u*.2,0,0,7);x.fill();x.restore()}
+  for(const [a,b,s,yaw] of P)rose(x,cx+a*u,cy+b*u,u*s,yaw);
+  x.fillStyle='#eee';for(const k of [-1,1]){x.beginPath();x.ellipse(cx+k*u*.35,ty,u*.38,u*.16,k*.4,0,7);x.fill()}
+}
+function finale(){
+  const one=sample(x=>rose(x,W/2,H*.44,Math.min(W*.37,H*.23),.6)),many=sample(bouquet),n=Math.max(one.length,many.length);
+  dots=Array.from({length:n},(_,i)=>({a:one[i%one.length],b:many[i%many.length],d:R()*.7,ph:R()*7,v:R(),g:i%8}));
+  t0=performance.now();hearts=[];
+}
+const heartPoint=a=>{const s=Math.min(W*.46,H*.3)/16;return [W/2+16*Math.sin(a)**3*s,H*.45-(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))*s]};
+function heart(x,y,vx,vy){hearts.push({x,y,vx,vy,s:5+R()*11,h:338+R()*24,life:1,p:R()*7})}
+(function draw(t){
+  requestAnimationFrame(draw);
+  g.clearRect(0,0,W,H);
+  if(dots){
+    const u=(performance.now()-t0)/1000,cx=W/2,cy=H*.44;
+    for(const p of dots){
+      const second=u>3.1,m=ease((u-(second?3.1:0)-p.d)/1.3),from=second?p.a:{x:cx,y:H+30},to=second?p.b:p.a;
+      let dx=mix(from.x,to.x,m)-cx,dy=mix(from.y,to.y,m)-cy;
+      const rot=Math.sin(Math.PI*m)*(second?1.6:2.4),co=Math.cos(rot),si=Math.sin(rot),k=Math.max(0,u-7.6-p.d);
+      let x=cx+dx*co-dy*si,y=cy+dx*si+dy*co;
+      x+=(x-cx)*k*k*.5+Math.sin(k*4+p.ph)*24*k;y+=(y-cy)*k*k*.2-k*k*(70+p.v*220);
+      const alpha=(1-ease(k/2))*ease(u*2);if(alpha<=0)continue;
+      g.globalAlpha=alpha;g.drawImage(glyphs[(m>.5?to.c:from.c??6)*8+p.g],x-3,y-3,6,6);
+    }
+    const q=ease((u-5)/1.7),fade=1-ease((u-7.6)/.8);
+    if(q>0&&fade>0){ // the heart draws itself
+      g.globalAlpha=fade;g.strokeStyle='#fff0f4';g.lineWidth=3.5;g.lineCap='round';g.shadowColor='#ff2d6b';g.shadowBlur=22;
+      g.beginPath();for(let i=0;i<=120*q;i++)g[i?'lineTo':'moveTo'](...heartPoint(i/120*Math.PI*2));g.stroke();g.shadowBlur=0;
+    }
+    if(u>7.6&&!sent){sent=true;for(let i=0;i<60;i++){const [x,y]=heartPoint(i/60*Math.PI*2);heart(x,y,(x-W/2)*.025,(y-H*.45)*.025-1)}}
+  }
+  hearts=hearts.filter(h=>h.life>0&&h.y>-30);
+  for(const h of hearts){
+    h.x+=h.vx+Math.sin((t||0)/500+h.p)*.4;h.y+=h.vy;h.vx*=.97;h.vy=h.vy*.97-.06;h.life-=.005;
+    const s=h.s;g.globalAlpha=Math.min(1,h.life*2)*.85;g.fillStyle=`hsl(${h.h},90%,62%)`;
+    g.beginPath();g.moveTo(h.x,h.y+s);
+    g.bezierCurveTo(h.x-s*1.6,h.y-s*.1,h.x-s*.8,h.y-s*1.2,h.x,h.y-s*.4);
+    g.bezierCurveTo(h.x+s*.8,h.y-s*1.2,h.x+s*1.6,h.y-s*.1,h.x,h.y+s);g.fill();
+  }
+  g.globalAlpha=1;
+})();
+
+async function run(){ // everything happens by itself
+  for(const b of document.querySelectorAll('button')){await sleep(800);b.classList.add('press');buzz('medium');await sleep(350);b.classList.remove('press')}
+  await sleep(300);show('a');await sleep(400);
+  await type($('t1'),'Ладно, прости меня пожалуйста реально, это была очень тупорылая шутка.');
+  await sleep(500);await type($('t2'),'Знаешь сколько мы вместе?');
+  await sleep(900);day(0);show('c');await sleep(700);
+  await count();buzz('heavy');
+  for(let i=0;i<60;i++){const a=R()*7,v=2+R()*8;heart(W/2,H*.4,Math.cos(a)*v,Math.sin(a)*v)}
+  await sleep(1200);$('scene').classList.add('small');$('msg').classList.add('on');
+  await sleep(5500);$('c').classList.add('away');await sleep(700);finale();
+  await sleep(11000);document.body.onclick=()=>location.reload(); // tap to watch again
+}
+run();
+</script>
+</body>
+</html>
